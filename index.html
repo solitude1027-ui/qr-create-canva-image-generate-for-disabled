@@ -1,0 +1,433 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>AI 그림 마법 주문 고르기</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Jua&family=Gaegu:wght@700&display=swap');
+
+  * { margin:0; padding:0; box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
+  :root{ --ink:#2c2440; --good:#3ddc84; --shadow:0 8px 0 rgba(0,0,0,0.15); }
+  html,body{ height:100%; }
+  body{
+    font-family:'Jua',sans-serif; color:var(--ink); min-height:100vh; overflow-x:hidden;
+    -webkit-user-select:none; user-select:none;
+    background:linear-gradient(160deg,#ffe29f,#ffa99f,#a8edea,#c3a0ff);
+    background-size:300% 300%; animation:bgmove 18s ease infinite;
+  }
+  @keyframes bgmove{0%{background-position:0% 50%}50%{background-position:100% 50%}100%{background-position:0% 50%}}
+  .app{ max-width:1100px; margin:0 auto; min-height:100vh; padding:20px 18px 40px; display:flex; flex-direction:column; align-items:center; }
+  .screen{ display:none; width:100%; flex-direction:column; align-items:center; }
+  .screen.active{ display:flex; animation:pop .35s cubic-bezier(.2,1.3,.5,1); }
+  @keyframes pop{from{opacity:0; transform:scale(.92)}to{opacity:1; transform:scale(1)}}
+  h1.title{ font-size:30px; text-align:center; margin:10px 0 18px; line-height:1.35; color:#fff; text-shadow:3px 3px 0 rgba(0,0,0,0.18); white-space:pre-line; }
+  .subtitle{ font-size:21px; color:#fff; text-shadow:2px 2px 0 rgba(0,0,0,0.15); margin-bottom:10px; }
+
+  /* 카드 그리드 (세로:2열) */
+  .cat-grid{ display:grid; grid-template-columns:1fr 1fr; gap:16px; width:100%; }
+  .cat-card{ border:none; border-radius:28px; cursor:pointer; min-height:130px; padding:18px 12px; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:8px; box-shadow:var(--shadow); color:#fff; font-family:'Jua',sans-serif; transition:transform .12s ease; }
+  .cat-card:active{ transform:scale(1.07); }
+  .cat-card .emoji{ font-size:48px; filter:drop-shadow(0 4px 0 rgba(0,0,0,.12)); }
+  .cat-card .label{ font-size:23px; text-shadow:2px 2px 0 rgba(0,0,0,0.18); text-align:center; }
+  .c-animal{ background:linear-gradient(140deg,#43cea2,#1c92d2); }
+  .c-char{   background:linear-gradient(140deg,#fa709a,#ff6fb5); }
+  .c-vehicle{background:linear-gradient(140deg,#f7971e,#ffd200); }
+  .c-food{   background:linear-gradient(140deg,#ff9a9e,#fecfef); }
+  .c-nature{ background:linear-gradient(140deg,#56ccf2,#2f80ed); }
+  .c-fantasy{background:linear-gradient(140deg,#7f7fd5,#86a8e7); }
+
+  .prompt-grid{ display:grid; grid-template-columns:1fr 1fr; gap:14px; width:100%; margin-bottom:14px; }
+  .prompt-card{ background:#fff; border:5px solid transparent; border-radius:24px; padding:12px 8px 14px; min-height:140px; cursor:pointer; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:7px; box-shadow:var(--shadow); transition:transform .12s ease, border-color .15s ease; }
+  .prompt-card:active{ transform:scale(1.06); }
+  .prompt-card .thumb{ width:86px; height:86px; border-radius:18px; overflow:hidden; box-shadow:0 4px 0 rgba(0,0,0,.08); }
+  .prompt-card .thumb svg{ width:100%; height:100%; display:block; }
+  .prompt-card .name{ font-size:20px; text-align:center; color:var(--ink); }
+  .prompt-card.selected{ border-color:#ff4fa3; transform:scale(1.06); background:#fff0f7; box-shadow:0 0 0 6px rgba(255,79,163,.3),var(--shadow); }
+
+  /* 색깔/느낌 칩 */
+  .chip-grid{ display:grid; grid-template-columns:1fr 1fr 1fr; gap:14px; width:100%; max-width:640px; margin-bottom:14px; }
+  .chip{ background:#fff; border:5px solid transparent; border-radius:22px; padding:18px 8px; min-height:96px; cursor:pointer; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:8px; box-shadow:var(--shadow); transition:transform .12s ease, border-color .15s ease; font-family:'Jua',sans-serif; }
+  .chip:active{ transform:scale(1.07); }
+  .chip .dot{ width:34px; height:34px; border-radius:50%; box-shadow:inset 0 0 0 2px rgba(0,0,0,.08); }
+  .chip .cemoji{ font-size:38px; }
+  .chip .clabel{ font-size:20px; color:var(--ink); text-align:center; }
+  .chip.selected{ border-color:#ff4fa3; transform:scale(1.06); background:#fff0f7; box-shadow:0 0 0 6px rgba(255,79,163,.3),var(--shadow); }
+
+  .big-btn{ font-family:'Jua',sans-serif; border:none; border-radius:32px; font-size:26px; padding:20px 28px; min-height:90px; width:100%; max-width:420px; color:#fff; cursor:pointer; box-shadow:var(--shadow); transition:transform .12s ease; margin:8px 0; display:flex; align-items:center; justify-content:center; gap:10px; }
+  .big-btn:active{ transform:scale(1.06); }
+  .btn-back{ background:#8a7fd8; }
+  .btn-copy{ background:#ffae42; color:var(--ink); }
+  .btn-reset{ background:#5aa9e6; }
+  .btn-next{ background:var(--good); }
+  .btn-skip{ background:#b0a8d8; font-size:22px; min-height:72px; }
+  .btn-row{ display:flex; gap:12px; width:100%; max-width:560px; flex-wrap:wrap; justify-content:center; }
+  .btn-row .big-btn{ flex:1; min-width:200px; }
+
+  .preview-frame{ width:200px; height:200px; border-radius:28px; overflow:hidden; background:#fff; box-shadow:var(--shadow); margin:4px 0 12px; }
+  .preview-frame svg{ width:100%; height:100%; display:block; }
+  .mini-preview{ width:120px; height:120px; border-radius:22px; overflow:hidden; background:#fff; box-shadow:var(--shadow); margin:2px 0 10px; }
+  .mini-preview svg{ width:100%; height:100%; display:block; }
+  .style-label{ font-size:25px; background:#fff; color:var(--ink); padding:10px 26px; border-radius:26px; margin-bottom:14px; box-shadow:var(--shadow); text-align:center; }
+  .magic-title{ font-size:22px; color:#fff; text-shadow:2px 2px 0 rgba(0,0,0,.15); margin-bottom:4px; text-align:center; }
+  .magic-hint{ font-size:17px; color:#fff; text-shadow:1px 1px 0 rgba(0,0,0,.12); margin-bottom:10px; text-align:center; }
+  .prompt-box{ font-family:'Gaegu',sans-serif; font-weight:700; background:#fff; border:5px dashed #ff4fa3; border-radius:22px; padding:18px; font-size:22px; line-height:1.55; width:100%; max-width:560px; color:var(--ink); margin-bottom:14px; word-break:break-word; resize:none; outline:none; -webkit-user-select:text; user-select:text; }
+  .prompt-box:focus{ border-color:#ff007a; box-shadow:0 0 0 4px rgba(255,79,163,.2); }
+
+  .toast{ position:fixed; top:24px; left:50%; transform:translateX(-50%) translateY(-140px); background:var(--good); color:#fff; font-size:26px; padding:18px 36px; border-radius:28px; box-shadow:var(--shadow); transition:transform .35s cubic-bezier(.2,1.3,.5,1); z-index:200; }
+  .toast.show{ transform:translateX(-50%) translateY(0); }
+  .hint{ font-size:18px; color:#fff; text-shadow:1px 1px 0 rgba(0,0,0,.12); margin-top:6px; text-align:center; }
+  .confetti{ position:fixed; top:-20px; width:14px; height:14px; z-index:150; pointer-events:none; border-radius:3px; }
+
+  /* ===== 가로(넓은 화면) 대응 ===== */
+  @media (min-width:760px){
+    h1.title{ font-size:34px; }
+    .cat-grid{ grid-template-columns:repeat(6,1fr); }
+    .cat-card{ min-height:150px; }
+    .prompt-grid{ grid-template-columns:repeat(4,1fr); }
+    .chip-grid{ grid-template-columns:repeat(6,1fr); max-width:900px; }
+  }
+  /* 가로로 누운 짧은 높이: 결과화면 가로 배치 */
+  @media (min-width:760px) and (orientation:landscape){
+    #screen3 .result-row{ display:flex; align-items:center; gap:24px; width:100%; max-width:820px; justify-content:center; }
+    #screen3 .result-left{ display:flex; flex-direction:column; align-items:center; }
+  }
+</style>
+</head>
+<body>
+<div class="app">
+
+  <!-- 화면1: 범주 -->
+  <section class="screen active" id="screen1">
+    <h1 class="title">AI 그림 마법 주문 🪄</h1>
+    <p class="subtitle">무엇을 그리고 싶어요?</p>
+    <div style="height:8px"></div>
+    <div class="cat-grid">
+      <button class="cat-card c-animal"  data-cat="animal"><span class="emoji">🐶</span><span class="label">동물 친구</span></button>
+      <button class="cat-card c-char"    data-cat="char"><span class="emoji">🦸</span><span class="label">멋진 캐릭터</span></button>
+      <button class="cat-card c-vehicle" data-cat="vehicle"><span class="emoji">🚀</span><span class="label">탈것·로봇</span></button>
+      <button class="cat-card c-food"    data-cat="food"><span class="emoji">🍰</span><span class="label">맛있는 음식</span></button>
+      <button class="cat-card c-nature"  data-cat="nature"><span class="emoji">🌈</span><span class="label">자연·풍경</span></button>
+      <button class="cat-card c-fantasy" data-cat="fantasy"><span class="emoji">🌌</span><span class="label">우주·판타지</span></button>
+    </div>
+    <p class="hint">그리고 싶은 것을 골라주세요</p>
+  </section>
+
+  <!-- 화면2: 대상 -->
+  <section class="screen" id="screen2">
+    <h1 class="title" id="screen2Title">무엇을 그릴까요?</h1>
+    <div class="prompt-grid" id="promptGrid"></div>
+    <button class="big-btn btn-back" id="backTo1Btn">⬅️ 뒤로</button>
+  </section>
+
+  <!-- 화면3: 색깔 -->
+  <section class="screen" id="screen3color">
+    <div class="mini-preview" id="colorPreview"></div>
+    <h1 class="title">어떤 색깔로 할까요?</h1>
+    <div class="chip-grid" id="colorGrid"></div>
+    <div class="btn-row">
+      <button class="big-btn btn-skip" id="skipColorBtn">그냥 둘래요 ➡️</button>
+      <button class="big-btn btn-next" id="toFeelBtn">다음 ➡️</button>
+    </div>
+    <button class="big-btn btn-back" id="backToTargetBtn">⬅️ 뒤로</button>
+  </section>
+
+  <!-- 화면4: 느낌 -->
+  <section class="screen" id="screen4feel">
+    <div class="mini-preview" id="feelPreview"></div>
+    <h1 class="title">어떤 느낌으로 할까요?</h1>
+    <div class="chip-grid" id="feelGrid"></div>
+    <div class="btn-row">
+      <button class="big-btn btn-skip" id="skipFeelBtn">그냥 둘래요 ➡️</button>
+      <button class="big-btn btn-next" id="toResultBtn">완성 ✨</button>
+    </div>
+    <button class="big-btn btn-back" id="backToColorBtn">⬅️ 뒤로</button>
+  </section>
+
+  <!-- 화면5: 결과 -->
+  <section class="screen" id="screen5result">
+    <div class="result-row">
+      <div class="result-left">
+        <div class="preview-frame" id="previewFrame"></div>
+        <div class="style-label" id="chosenName">그림</div>
+      </div>
+      <div style="display:flex;flex-direction:column;align-items:center;width:100%;">
+        <p class="magic-title">AI에게 붙여넣을 마법 주문 ✨</p>
+        <p class="magic-hint">글자를 눌러서 바꿀 수도 있어요 ✏️</p>
+        <textarea class="prompt-box" id="promptBox" rows="4"></textarea>
+        <button class="big-btn btn-copy" id="copyBtn">복사하기 📋</button>
+      </div>
+    </div>
+    <button class="big-btn btn-reset" id="resetBtn">처음으로 🔄</button>
+  </section>
+
+</div>
+<div class="toast" id="toast">복사 완료! ✅</div>
+
+<script>
+  function svgWrap(inner, bg){ return '<svg viewBox="0 0 100 100" xmlns="http://www.w3.org/2000/svg"><rect width="100" height="100" fill="'+bg+'"/>'+inner+'</svg>'; }
+  var ART = {
+    puppy:    svgWrap('<ellipse cx="50" cy="62" rx="26" ry="24" fill="#c98a52"/><ellipse cx="30" cy="45" rx="9" ry="16" fill="#8a5a30"/><ellipse cx="70" cy="45" rx="9" ry="16" fill="#8a5a30"/><circle cx="42" cy="58" r="4" fill="#222"/><circle cx="58" cy="58" r="4" fill="#222"/><ellipse cx="50" cy="68" rx="6" ry="4" fill="#3a2a1a"/><path d="M44 74 Q50 80 56 74" stroke="#3a2a1a" stroke-width="2" fill="none"/>', '#ffe9d6'),
+    cat:      svgWrap('<circle cx="50" cy="56" r="24" fill="#f4a259"/><polygon points="30,36 34,52 44,42" fill="#f4a259"/><polygon points="70,36 66,52 56,42" fill="#f4a259"/><circle cx="42" cy="54" r="3.5" fill="#222"/><circle cx="58" cy="54" r="3.5" fill="#222"/><path d="M48 62 l2 2 l2 -2" stroke="#222" stroke-width="2" fill="none"/><line x1="34" y1="60" x2="22" y2="58" stroke="#222" stroke-width="1.5"/><line x1="66" y1="60" x2="78" y2="58" stroke="#222" stroke-width="1.5"/>', '#fff0e0'),
+    rabbit:   svgWrap('<ellipse cx="50" cy="64" rx="20" ry="20" fill="#fff"/><ellipse cx="40" cy="34" rx="7" ry="18" fill="#fff"/><ellipse cx="60" cy="34" rx="7" ry="18" fill="#fff"/><ellipse cx="40" cy="34" rx="3" ry="12" fill="#ffc0d6"/><ellipse cx="60" cy="34" rx="3" ry="12" fill="#ffc0d6"/><circle cx="44" cy="60" r="3" fill="#222"/><circle cx="56" cy="60" r="3" fill="#222"/><circle cx="50" cy="66" r="2.5" fill="#ff8fb0"/>', '#eafff2'),
+    dino:     svgWrap('<path d="M30 70 Q22 40 44 38 Q50 22 60 36 Q82 36 78 62 L72 72 Z" fill="#7ac74f"/><circle cx="58" cy="46" r="3" fill="#222"/><path d="M44 38 l4 -8 l4 8 M52 36 l4 -8 l4 8" fill="#4e9b34"/>', '#e4f7d6'),
+    fish:     svgWrap('<ellipse cx="46" cy="52" rx="24" ry="16" fill="#ff8c42"/><polygon points="68,52 86,40 86,64" fill="#ffb84d"/><circle cx="38" cy="48" r="4" fill="#fff"/><circle cx="37" cy="48" r="2" fill="#222"/><circle cx="60" cy="36" r="3" fill="#bfe6ff"/><circle cx="70" cy="30" r="2" fill="#bfe6ff"/>', '#bfe6ff'),
+    bird:     svgWrap('<circle cx="50" cy="54" r="20" fill="#4fc3f7"/><circle cx="50" cy="44" r="13" fill="#4fc3f7"/><polygon points="60,44 72,48 60,52" fill="#ff9800"/><circle cx="54" cy="42" r="3" fill="#222"/><path d="M36 58 Q30 64 38 68" fill="#29b6f6"/>', '#e3f6ff'),
+    tiger:    svgWrap('<circle cx="50" cy="52" r="26" fill="#ff9a3c"/><path d="M30 32 l8 10 M70 32 l-8 10" stroke="#ff9a3c" stroke-width="8"/><circle cx="42" cy="50" r="4" fill="#222"/><circle cx="58" cy="50" r="4" fill="#222"/><path d="M44 60 Q50 66 56 60" stroke="#222" stroke-width="2" fill="none"/><line x1="38" y1="42" x2="42" y2="48" stroke="#222" stroke-width="2"/><line x1="62" y1="42" x2="58" y2="48" stroke="#222" stroke-width="2"/>', '#fff0d6'),
+    butterfly:svgWrap('<ellipse cx="35" cy="40" rx="16" ry="20" fill="#ff6fb5"/><ellipse cx="65" cy="40" rx="16" ry="20" fill="#7ec8ff"/><ellipse cx="35" cy="65" rx="14" ry="16" fill="#ffd24d"/><ellipse cx="65" cy="65" rx="14" ry="16" fill="#9be36f"/><rect x="48" y="30" width="4" height="44" rx="2" fill="#4a3a2a"/>', '#fff0fa'),
+
+    hero:     svgWrap('<circle cx="50" cy="36" r="12" fill="#ffd9b3"/><path d="M30 56 Q50 46 70 56 L66 82 L34 82 Z" fill="#2a6df4"/><path d="M30 56 Q20 70 26 84 L34 82 Z" fill="#e63946"/><path d="M70 56 Q80 70 74 84 L66 82 Z" fill="#e63946"/><polygon points="50,62 54,70 46,70" fill="#ffca3a"/>', '#cfe3ff'),
+    princess: svgWrap('<circle cx="50" cy="40" r="13" fill="#ffd9b3"/><polygon points="40,30 44,22 50,28 56,22 60,30" fill="#ffd24d"/><path d="M32 58 Q50 50 68 58 L74 84 L26 84 Z" fill="#ff6fb5"/><circle cx="45" cy="40" r="2" fill="#222"/><circle cx="55" cy="40" r="2" fill="#222"/>', '#ffe9f5'),
+    ninja:    svgWrap('<circle cx="50" cy="48" r="22" fill="#2b2b3a"/><rect x="30" y="44" width="40" height="9" fill="#ffd9b3"/><circle cx="43" cy="48" r="2.5" fill="#222"/><circle cx="57" cy="48" r="2.5" fill="#222"/><rect x="64" y="40" width="14" height="4" fill="#e63946" transform="rotate(20 64 40)"/>', '#20203a'),
+    robotchar:svgWrap('<rect x="34" y="34" width="32" height="28" rx="6" fill="#b8c4d6"/><rect x="40" y="64" width="20" height="18" rx="4" fill="#8fa2bf"/><circle cx="43" cy="46" r="4" fill="#1982c4"/><circle cx="57" cy="46" r="4" fill="#1982c4"/><rect x="44" y="54" width="12" height="3" rx="1.5" fill="#444"/><line x1="50" y1="34" x2="50" y2="26" stroke="#888" stroke-width="2"/><circle cx="50" cy="24" r="3" fill="#e63946"/>', '#dfe8f5'),
+    wizard:   svgWrap('<polygon points="50,18 38,46 62,46" fill="#6a3df4"/><circle cx="48" cy="30" r="2" fill="#ffd24d"/><circle cx="54" cy="38" r="1.5" fill="#ffd24d"/><circle cx="50" cy="58" r="11" fill="#ffd9b3"/><path d="M36 66 Q50 60 64 66 L66 84 L34 84 Z" fill="#3d2f8f"/>', '#1e1840'),
+    coolfox:  svgWrap('<polygon points="30,72 50,40 70,72" fill="#ff7a3c"/><polygon points="36,46 30,30 44,40" fill="#ff7a3c"/><polygon points="64,46 70,30 56,40" fill="#ff7a3c"/><polygon points="40,66 50,52 60,66" fill="#fff"/><circle cx="44" cy="56" r="2.5" fill="#222"/><circle cx="56" cy="56" r="2.5" fill="#222"/>', '#2a2240'),
+    pirate:   svgWrap('<circle cx="50" cy="52" r="18" fill="#ffd9b3"/><path d="M30 44 Q50 30 70 44 L70 38 Q50 26 30 38 Z" fill="#222"/><rect x="40" y="48" width="8" height="8" fill="#222"/><line x1="48" y1="52" x2="62" y2="50" stroke="#222" stroke-width="2"/><path d="M52 60 Q56 64 60 60" stroke="#a33" stroke-width="2" fill="none"/>', '#cfe3ff'),
+    knight:   svgWrap('<rect x="38" y="34" width="24" height="30" rx="8" fill="#b8c4d6"/><rect x="44" y="40" width="12" height="10" fill="#34445e"/><polygon points="50,18 46,34 54,34" fill="#e63946"/><rect x="34" y="62" width="32" height="18" rx="4" fill="#9aa8bd"/>', '#dfe8f5'),
+
+    rocket:   svgWrap('<path d="M50 18 Q66 38 60 66 L40 66 Q34 38 50 18 Z" fill="#e0e6ff"/><circle cx="50" cy="42" r="6" fill="#1982c4"/><polygon points="40,60 30,76 42,68" fill="#e63946"/><polygon points="60,60 70,76 58,68" fill="#e63946"/><polygon points="44,68 50,86 56,68" fill="#ffca3a"/>', '#1a1a40'),
+    car:      svgWrap('<rect x="20" y="50" width="60" height="20" rx="8" fill="#e63946"/><path d="M32 50 Q40 38 60 40 L66 50 Z" fill="#ff8fa0"/><circle cx="34" cy="72" r="8" fill="#333"/><circle cx="66" cy="72" r="8" fill="#333"/><circle cx="34" cy="72" r="3" fill="#ccc"/><circle cx="66" cy="72" r="3" fill="#ccc"/>', '#cdeeff'),
+    firetruck:svgWrap('<rect x="12" y="48" width="76" height="26" rx="6" fill="#e63946"/><rect x="56" y="36" width="28" height="18" rx="4" fill="#e63946"/><rect x="62" y="40" width="16" height="10" rx="2" fill="#bfe6ff"/><circle cx="30" cy="78" r="9" fill="#333"/><circle cx="70" cy="78" r="9" fill="#333"/><circle cx="30" cy="78" r="4" fill="#ccc"/><circle cx="70" cy="78" r="4" fill="#ccc"/>', '#fff3d6'),
+    train:    svgWrap('<rect x="22" y="40" width="40" height="32" rx="6" fill="#2f80ed"/><rect x="62" y="48" width="18" height="24" rx="4" fill="#56ccf2"/><rect x="28" y="46" width="12" height="10" fill="#cdeeff"/><circle cx="34" cy="76" r="6" fill="#333"/><circle cx="56" cy="76" r="6" fill="#333"/><circle cx="72" cy="76" r="6" fill="#333"/>', '#e3f6ff'),
+    plane:    svgWrap('<path d="M20 56 L70 48 L84 52 L70 56 Z" fill="#dfe8f5"/><polygon points="46,50 56,32 60,50" fill="#9fb4ff"/><polygon points="40,56 36,70 50,60" fill="#9fb4ff"/><circle cx="74" cy="52" r="2" fill="#1982c4"/>', '#bfe0ff'),
+    robot:    svgWrap('<rect x="34" y="34" width="32" height="28" rx="6" fill="#b8c4d6"/><rect x="40" y="64" width="20" height="18" rx="4" fill="#8fa2bf"/><circle cx="43" cy="46" r="4" fill="#1982c4"/><circle cx="57" cy="46" r="4" fill="#1982c4"/><rect x="44" y="54" width="12" height="3" rx="1.5" fill="#444"/><line x1="50" y1="34" x2="50" y2="26" stroke="#888" stroke-width="2"/><circle cx="50" cy="24" r="3" fill="#e63946"/>', '#dfe8f5'),
+    boat:     svgWrap('<path d="M24 60 L76 60 L68 74 L32 74 Z" fill="#e63946"/><rect x="48" y="36" width="3" height="24" fill="#6b4f2a"/><polygon points="51,38 70,54 51,54" fill="#fff"/><path d="M20 76 Q30 70 40 76 Q50 70 60 76 Q70 70 80 76" stroke="#2f80ed" stroke-width="3" fill="none"/>', '#cdeeff'),
+    digger:   svgWrap('<rect x="28" y="54" width="34" height="18" rx="4" fill="#ffca3a"/><rect x="44" y="44" width="14" height="12" fill="#ffd24d"/><line x1="60" y1="50" x2="80" y2="40" stroke="#777" stroke-width="4"/><polygon points="78,38 86,42 80,48" fill="#777"/><circle cx="38" cy="74" r="7" fill="#333"/><circle cx="56" cy="74" r="7" fill="#333"/>', '#fff3d6'),
+
+    cake:     svgWrap('<rect x="26" y="52" width="48" height="26" rx="4" fill="#ffb3c6"/><rect x="26" y="46" width="48" height="10" rx="3" fill="#fff0f5"/><rect x="48" y="30" width="4" height="14" fill="#ffd24d"/><circle cx="50" cy="28" r="4" fill="#ff8c42"/><circle cx="38" cy="60" r="2.5" fill="#ffd24d"/><circle cx="62" cy="64" r="2.5" fill="#8ac926"/>', '#fff0f5'),
+    icecream: svgWrap('<polygon points="40,60 60,60 50,84" fill="#e0a060"/><circle cx="42" cy="50" r="12" fill="#ff8fb0"/><circle cx="58" cy="50" r="12" fill="#fff3a0"/><circle cx="50" cy="42" r="12" fill="#a0e0ff"/><circle cx="50" cy="34" r="3" fill="#e63946"/>', '#fff0f5'),
+    pizza:    svgWrap('<polygon points="50,22 78,76 22,76" fill="#ffce54"/><polygon points="50,30 72,72 28,72" fill="#ff8c42"/><circle cx="44" cy="58" r="4" fill="#e63946"/><circle cx="56" cy="62" r="4" fill="#e63946"/><circle cx="50" cy="48" r="3.5" fill="#e63946"/>', '#fff3d6'),
+    burger:   svgWrap('<path d="M26 44 Q50 28 74 44 Z" fill="#e0a060"/><rect x="26" y="44" width="48" height="6" fill="#8ac926"/><rect x="26" y="50" width="48" height="7" fill="#7a4a2a"/><rect x="26" y="57" width="48" height="6" fill="#ffd24d"/><path d="M26 63 Q50 78 74 63 Z" fill="#e0a060"/>', '#fff3d6'),
+    fruit:    svgWrap('<circle cx="42" cy="56" r="16" fill="#e63946"/><circle cx="62" cy="58" r="13" fill="#ffca3a"/><rect x="41" y="38" width="3" height="8" fill="#6b4f2a"/><ellipse cx="48" cy="40" rx="5" ry="3" fill="#8ac926"/>', '#eafff2'),
+    candy:    svgWrap('<circle cx="50" cy="52" r="16" fill="#ff6fb5"/><polygon points="34,52 22,44 22,60" fill="#ff8fc8"/><polygon points="66,52 78,44 78,60" fill="#ff8fc8"/><path d="M44 52 Q50 46 56 52 Q50 58 44 52" fill="#fff"/>', '#fff0fa'),
+    donut:    svgWrap('<circle cx="50" cy="54" r="22" fill="#e0a060"/><circle cx="50" cy="54" r="8" fill="#fff0f5"/><path d="M30 48 A22 22 0 0 1 70 48 A22 22 0 0 1 30 48" fill="#ff8fb0"/><circle cx="40" cy="44" r="2" fill="#ffd24d"/><circle cx="60" cy="46" r="2" fill="#8ac926"/><circle cx="52" cy="40" r="2" fill="#4fd0ff"/>', '#fff0f5'),
+    drink:    svgWrap('<path d="M38 40 L62 40 L58 78 L42 78 Z" fill="#ff8fb0" opacity=".7"/><rect x="38" y="40" width="24" height="6" fill="#fff"/><rect x="54" y="24" width="3" height="20" fill="#e63946" transform="rotate(12 54 24)"/><circle cx="46" cy="58" r="3" fill="#fff"/><circle cx="54" cy="66" r="2.5" fill="#fff"/>', '#fff0f5'),
+
+    rainbow:  svgWrap('<path d="M15 80 A35 35 0 0 1 85 80" fill="none" stroke="#ff595e" stroke-width="7"/><path d="M22 80 A28 28 0 0 1 78 80" fill="none" stroke="#ffca3a" stroke-width="7"/><path d="M29 80 A21 21 0 0 1 71 80" fill="none" stroke="#8ac926" stroke-width="7"/><path d="M36 80 A14 14 0 0 1 64 80" fill="none" stroke="#1982c4" stroke-width="7"/><circle cx="20" cy="82" r="8" fill="#fff"/><circle cx="80" cy="82" r="8" fill="#fff"/>', '#cdeeff'),
+    flower:   svgWrap('<circle cx="50" cy="44" r="7" fill="#ffd24d"/><circle cx="50" cy="30" r="8" fill="#ff6fb5"/><circle cx="64" cy="40" r="8" fill="#ff6fb5"/><circle cx="58" cy="56" r="8" fill="#ff6fb5"/><circle cx="42" cy="56" r="8" fill="#ff6fb5"/><circle cx="36" cy="40" r="8" fill="#ff6fb5"/><rect x="48" y="58" width="4" height="24" fill="#4ea83a"/>', '#eafff2'),
+    beach:    svgWrap('<rect width="100" height="60" fill="#4fc3f7"/><circle cx="74" cy="24" r="10" fill="#ffd24d"/><path d="M0 60 Q50 52 100 60 L100 100 L0 100 Z" fill="#ffe0a0"/><path d="M0 60 Q50 56 100 60" stroke="#fff" stroke-width="2" fill="none"/>', '#bfe6ff'),
+    mountain: svgWrap('<polygon points="14,80 40,38 60,80" fill="#6a8a5a"/><polygon points="48,80 70,30 86,80" fill="#5a7a4a"/><polygon points="62,52 70,30 78,52 73,49 70,53 67,49" fill="#fff"/><circle cx="80" cy="26" r="8" fill="#ffd24d"/>', '#cdeeff'),
+    forest:   svgWrap('<polygon points="34,70 24,46 44,46" fill="#3a8a3a"/><polygon points="34,56 26,38 42,38" fill="#4ea84e"/><rect x="32" y="70" width="4" height="8" fill="#6b4f2a"/><polygon points="64,72 52,44 76,44" fill="#3a8a3a"/><polygon points="64,56 54,34 74,34" fill="#4ea84e"/><rect x="62" y="72" width="4" height="8" fill="#6b4f2a"/>', '#eafff2'),
+    sunset:   svgWrap('<rect width="100" height="100" fill="#ff9a6b"/><circle cx="50" cy="58" r="18" fill="#ffd24d"/><rect x="0" y="76" width="100" height="24" fill="#6a3d5a"/><polygon points="20,76 30,60 40,76" fill="#4a2a40"/><polygon points="60,76 72,56 84,76" fill="#4a2a40"/>', '#ffb88c'),
+    snow:     svgWrap('<circle cx="50" cy="60" r="16" fill="#fff"/><circle cx="50" cy="40" r="11" fill="#fff"/><circle cx="46" cy="38" r="1.5" fill="#222"/><circle cx="54" cy="38" r="1.5" fill="#222"/><polygon points="50,42 56,44 50,46" fill="#ff8c42"/><circle cx="30" cy="30" r="2" fill="#fff"/><circle cx="72" cy="34" r="2" fill="#fff"/>', '#9fc6e8'),
+    waterfall:svgWrap('<polygon points="20,80 30,30 44,80" fill="#6a8a5a"/><polygon points="56,80 70,30 80,80" fill="#5a7a4a"/><rect x="44" y="36" width="12" height="44" fill="#bfe6ff"/><path d="M44 70 Q50 78 56 70" stroke="#fff" stroke-width="2" fill="none"/>', '#cdeeff'),
+
+    galaxy:   svgWrap('<circle cx="50" cy="50" r="34" fill="#1b1b4d"/><ellipse cx="50" cy="50" rx="30" ry="10" fill="#6a3df4" opacity=".7" transform="rotate(30 50 50)"/><circle cx="40" cy="40" r="2" fill="#fff"/><circle cx="62" cy="58" r="2" fill="#fff"/><circle cx="55" cy="35" r="1.5" fill="#ffd24d"/>', '#0a0a25'),
+    dragon:   svgWrap('<path d="M28 64 Q24 40 48 44 Q56 28 64 42 Q84 44 76 66 Q60 76 44 72 Z" fill="#4ea83a"/><polygon points="48,44 50,30 56,42" fill="#2f7a22"/><circle cx="62" cy="50" r="3" fill="#ffca3a"/><path d="M30 64 q-8 4 -12 -2" stroke="#2f7a22" stroke-width="4" fill="none"/>', '#1a1230'),
+    unicorn:  svgWrap('<ellipse cx="52" cy="58" rx="20" ry="16" fill="#fff"/><ellipse cx="40" cy="44" rx="10" ry="13" fill="#fff"/><polygon points="40,32 36,20 44,30" fill="#ffd24d"/><path d="M44 34 Q54 30 58 40" stroke="#ff6fb5" stroke-width="4" fill="none"/><circle cx="38" cy="46" r="2.5" fill="#222"/>', '#f3eaff'),
+    castle:   svgWrap('<rect x="26" y="44" width="48" height="34" fill="#cbb89d"/><rect x="20" y="36" width="12" height="42" fill="#b8a487"/><rect x="68" y="36" width="12" height="42" fill="#b8a487"/><polygon points="20,36 26,26 32,36" fill="#e63946"/><polygon points="68,36 74,26 80,36" fill="#e63946"/><rect x="44" y="58" width="12" height="20" fill="#6b4f2a"/>', '#cdeeff'),
+    space:    svgWrap('<circle cx="50" cy="50" r="16" fill="#e0e6ff"/><rect x="42" y="42" width="16" height="16" rx="8" fill="#9fb4ff"/><circle cx="46" cy="50" r="3" fill="#1982c4"/><circle cx="78" cy="26" r="8" fill="#ff8c42"/><circle cx="22" cy="74" r="3" fill="#fff"/><circle cx="80" cy="70" r="2" fill="#fff"/>', '#0a0a30'),
+    mermaid:  svgWrap('<circle cx="50" cy="40" r="11" fill="#ffd9b3"/><path d="M40 50 Q50 46 60 50 L56 64 L44 64 Z" fill="#ff6fb5"/><path d="M44 64 Q40 78 50 82 Q60 78 56 64 Z" fill="#4fd0c9"/><polygon points="44,80 50,90 56,80" fill="#4fd0c9"/>', '#bfe6ff'),
+    planet:   svgWrap('<circle cx="50" cy="50" r="20" fill="#ff8c42"/><ellipse cx="50" cy="50" rx="32" ry="9" fill="none" stroke="#ffd24d" stroke-width="4" transform="rotate(-20 50 50)"/><circle cx="44" cy="44" r="4" fill="#e0a060"/><circle cx="58" cy="56" r="3" fill="#e0a060"/>', '#0a0a30'),
+    fairy:    svgWrap('<circle cx="50" cy="46" r="9" fill="#ffd9b3"/><path d="M42 54 Q50 50 58 54 L54 70 L46 70 Z" fill="#ff6fb5"/><ellipse cx="38" cy="50" rx="9" ry="6" fill="#bfe6ff" opacity=".8"/><ellipse cx="62" cy="50" rx="9" ry="6" fill="#bfe6ff" opacity=".8"/><circle cx="68" cy="38" r="2" fill="#ffd24d"/>', '#2a1f4a')
+  };
+
+  /* 대상 데이터 */
+  var DATA = {
+    animal: [
+      {art:"puppy",  name:"귀여운 강아지", base:"강아지", desc:"환하게 웃는 모습, 부드러운 파스텔 색깔, 단순하고 밝은 카툰 그림, 행복한 배경, 동화책 그림"},
+      {art:"cat",    name:"깜찍한 고양이", base:"고양이", desc:"동그란 얼굴, 큰 눈, 단순하고 귀여운 카툰 그림, 밝은 색깔, 다정한 동화책 그림"},
+      {art:"rabbit", name:"하얀 토끼",     base:"토끼",   desc:"긴 귀, 분홍 코, 동그란 눈, 단순하고 귀여운 카툰 그림, 부드러운 색깔, 다정한 동화책 그림"},
+      {art:"dino",   name:"아기 공룡",     base:"아기 공룡", desc:"동그랗고 친근한 눈, 웃는 모습, 단순하고 명랑한 카툰 그림, 화창한 배경, 동화책 그림"},
+      {art:"fish",   name:"바다 물고기",   base:"물고기", desc:"바닷속을 헤엄치는 모습, 방울과 산호, 단순한 카툰 그림, 밝은 색깔, 동화책 그림"},
+      {art:"bird",   name:"파랑새",        base:"새",     desc:"통통하고 귀여운 모습, 동그란 눈과 작은 부리, 단순한 카툰 그림, 밝은 색깔, 동화책 그림"},
+      {art:"tiger",  name:"용감한 호랑이", base:"호랑이", desc:"선명한 줄무늬, 당당하고 귀여운 모습, 활기찬 카툰 그림, 굵고 선명한 색깔, 어린이용 일러스트"},
+      {art:"butterfly",name:"예쁜 나비",   base:"나비",   desc:"반짝이는 날개, 부드러운 하늘 배경, 단순하고 귀여운 카툰 그림, 다정한 느낌, 동화책 그림"}
+    ],
+    char: [
+      {art:"hero",     name:"슈퍼히어로", base:"슈퍼히어로", desc:"망토를 휘날리는 당당한 자세, 만화책 스타일, 힘차고 영웅적인 느낌, 어린이용 일러스트"},
+      {art:"princess", name:"공주님",     base:"공주님", desc:"반짝이는 왕관, 예쁜 드레스, 귀여운 카툰 그림, 행복한 표정, 동화책 그림"},
+      {art:"ninja",    name:"닌자",       base:"닌자", desc:"역동적인 자세, 날렵한 복장, 애니메이션풍 아트 스타일, 선명한 선, 멋진 느낌"},
+      {art:"robotchar",name:"친구 로봇",  base:"로봇 친구", desc:"빛나는 눈, 반짝이는 금속 몸체, 풍부한 표정, 재미있는 카툰 그림, 명랑한 일러스트"},
+      {art:"wizard",   name:"마법사",     base:"마법사", desc:"별이 그려진 모자, 빛나는 마법 효과, 망토, 판타지 카툰 그림, 모험적인 일러스트"},
+      {art:"coolfox",  name:"멋진 여우",  base:"의인화된 여우 캐릭터", desc:"당당한 자세, 현대적인 옷, 애니메이션풍 아트 스타일, 깔끔한 선, 트렌디한 느낌"},
+      {art:"pirate",   name:"해적",       base:"해적", desc:"안대와 해적 모자, 활기찬 표정, 재미있는 카툰 그림, 모험적인 일러스트"},
+      {art:"knight",   name:"기사",       base:"기사", desc:"반짝이는 갑옷, 투구와 깃털 장식, 당당한 자세, 판타지 카툰 그림, 영웅적인 일러스트"}
+    ],
+    vehicle: [
+      {art:"rocket",   name:"우주 로켓",  base:"로켓", desc:"우주를 날아가는 모습, 행성과 별, 역동적인 카툰 그림, 신나는 모험 장면, 어린이용 일러스트"},
+      {art:"car",      name:"빨간 자동차",base:"스포츠카", desc:"둥근 모양, 큰 바퀴, 단순하고 귀여운 카툰 그림, 신나는 어린이용 일러스트"},
+      {art:"firetruck",name:"소방차",     base:"소방차", desc:"웃는 얼굴, 커다란 바퀴, 단순하고 귀여운 카툰 그림, 명랑한 동화책 그림"},
+      {art:"train",    name:"파란 기차",  base:"기차", desc:"칙칙폭폭 달리는 모습, 둥근 창문, 웃는 표정, 단순한 카툰 그림, 즐거운 동화책 그림"},
+      {art:"plane",    name:"비행기",     base:"비행기", desc:"하늘을 나는 모습, 폭신한 구름, 단순하고 밝은 카툰 그림, 신나는 모험 느낌"},
+      {art:"robot",    name:"로봇",       base:"로봇", desc:"빛나는 눈, 반짝이는 금속 몸체, 단순하고 귀여운 카툰 그림, 미래적이고 명랑한 느낌"},
+      {art:"boat",     name:"바다 배",    base:"돛단배", desc:"출렁이는 파란 바다, 단순하고 밝은 카툰 그림, 즐거운 모험 느낌, 동화책 그림"},
+      {art:"digger",   name:"포크레인",   base:"굴착기", desc:"큰 삽과 튼튼한 바퀴, 단순하고 귀여운 카툰 그림, 신나는 어린이용 일러스트"}
+    ],
+    food: [
+      {art:"cake",    name:"생일 케이크",base:"생일 케이크", desc:"초와 알록달록한 토핑, 파스텔 크림, 귀엽고 단순한 카툰 그림, 즐거운 동화책 그림"},
+      {art:"icecream",name:"아이스크림", base:"아이스크림", desc:"동그란 스쿱, 바삭한 콘, 위에 체리, 단순하고 귀여운 카툰 그림, 달콤한 느낌"},
+      {art:"pizza",   name:"피자",       base:"피자 한 조각", desc:"늘어나는 치즈, 가득한 토핑, 단순하고 귀여운 카툰 그림, 군침 도는 음식 일러스트"},
+      {art:"burger",  name:"햄버거",     base:"햄버거", desc:"빵과 패티와 야채가 층층이, 단순하고 귀여운 카툰 그림, 군침 도는 음식 일러스트"},
+      {art:"fruit",   name:"과일",       base:"과일", desc:"싱싱하고 반짝이는 모습, 단순하고 귀여운 카툰 그림, 상큼한 음식 일러스트"},
+      {art:"candy",   name:"사탕",       base:"사탕", desc:"포장지에 싸인 모습, 반짝이는 효과, 단순하고 귀여운 카툰 그림, 달콤하고 행복한 느낌"},
+      {art:"donut",   name:"도넛",       base:"도넛", desc:"글레이즈와 알록달록한 스프링클, 단순하고 귀여운 카툰 그림, 달콤한 음식 일러스트"},
+      {art:"drink",   name:"시원한 음료",base:"음료수", desc:"빨대가 꽂힌 모습, 거품과 방울, 단순하고 귀여운 카툰 그림, 시원하고 즐거운 느낌"}
+    ],
+    nature: [
+      {art:"rainbow",  name:"무지개",   base:"무지개", desc:"초록 언덕과 폭신한 구름, 햇살, 단순하고 명랑한 카툰 그림, 즐거운 동화책 그림"},
+      {art:"flower",   name:"예쁜 꽃밭",base:"꽃밭",   desc:"활짝 핀 꽃들, 초록 잎과 줄기, 단순하고 귀여운 카툰 그림, 행복한 풍경 일러스트"},
+      {art:"beach",    name:"바닷가",   base:"바닷가", desc:"파란 바다와 모래사장, 밝은 하늘, 단순하고 명랑한 카툰 그림, 시원한 풍경"},
+      {art:"mountain", name:"산 풍경",  base:"산",     desc:"눈 덮인 봉우리, 맑은 하늘과 햇살, 단순하고 밝은 카툰 그림, 평화로운 풍경 일러스트"},
+      {art:"forest",   name:"초록 숲",  base:"숲",     desc:"푸른 나무가 가득, 부드러운 햇살, 단순하고 밝은 카툰 그림, 포근한 자연 풍경"},
+      {art:"sunset",   name:"노을 풍경",base:"노을",   desc:"주황빛 하늘과 동그란 해, 단순하고 부드러운 카툰 그림, 평화롭고 아름다운 풍경"},
+      {art:"snow",     name:"눈사람",   base:"눈사람", desc:"당근 코와 웃는 얼굴, 흩날리는 눈송이, 단순하고 밝은 카툰 그림, 행복한 겨울 풍경"},
+      {art:"waterfall",name:"폭포",     base:"폭포",   desc:"푸른 나무와 맑은 물, 단순하고 밝은 카툰 그림, 평화롭고 아름다운 자연 풍경"}
+    ],
+    fantasy: [
+      {art:"galaxy",  name:"은하수",   base:"은하수", desc:"빛나는 성운, 별이 가득한 하늘, 꿈결 같은 일러스트, 반짝이는 효과, 경이로운 우주 풍경"},
+      {art:"dragon",  name:"멋진 용",  base:"용",     desc:"반짝이는 비늘과 펼친 날개, 역동적인 판타지 카툰 그림, 웅장하면서도 귀여운 느낌"},
+      {art:"unicorn", name:"유니콘",   base:"유니콘", desc:"무지개 갈기, 반짝이는 뿔, 꿈결 같은 판타지 카툰 그림, 마법 같은 분위기"},
+      {art:"castle",  name:"신비한 성",base:"성",     desc:"탑과 깃발, 빛나는 창문, 알록달록한 판타지 카툰 그림, 모험적인 분위기"},
+      {art:"space",   name:"우주 탐험",base:"우주 비행사", desc:"외계 행성을 탐험하는 모습, 빛나는 별과 행성, 판타지 카툰 그림, 모험적인 느낌"},
+      {art:"mermaid", name:"인어공주", base:"인어",   desc:"반짝이는 꼬리, 푸른 바닷속, 산호와 물방울, 꿈결 같은 판타지 카툰 그림"},
+      {art:"planet",  name:"고리 행성",base:"고리 행성", desc:"아름다운 고리, 별이 가득한 우주, 꿈결 같은 일러스트, 환상적인 우주 풍경"},
+      {art:"fairy",   name:"요정",     base:"요정",   desc:"반짝이는 날개, 마법 가루 효과, 꿈결 같은 판타지 카툰 그림, 마법 같은 분위기"}
+    ]
+  };
+
+  /* 범주별 색깔 / 느낌 (대상별로 어울리게 범주 단위로 정교화) */
+  var COLORS = {
+    animal:  [{c:"#fff",n:"흰색",word:"흰색"},{c:"#3a3a3a",n:"검은색",word:"검은색"},{c:"#e0a45a",n:"갈색",word:"갈색"},{c:"#ffd24d",n:"노란색",word:"노란색"},{c:"#ff8fb0",n:"분홍색",word:"분홍색"},{c:"#888",n:"회색",word:"회색"}],
+    char:    [{c:"#e63946",n:"빨강",word:"빨강"},{c:"#2a6df4",n:"파랑",word:"파랑"},{c:"#3ddc84",n:"초록",word:"초록"},{c:"#ffd24d",n:"노랑",word:"노랑"},{c:"#9b59ff",n:"보라",word:"보라"},{c:"#222",n:"검정",word:"검정"}],
+    vehicle: [{c:"#e63946",n:"빨강",word:"빨강"},{c:"#2a6df4",n:"파랑",word:"파랑"},{c:"#ffd24d",n:"노랑",word:"노랑"},{c:"#3ddc84",n:"초록",word:"초록"},{c:"#ff8c42",n:"주황",word:"주황"},{c:"#cfd8e6",n:"은색",word:"은색"}],
+    food:    [{c:"#ff8fb0",n:"분홍",word:"분홍"},{c:"#7a4a2a",n:"초콜릿",word:"초콜릿색"},{c:"#ffd24d",n:"노랑",word:"노랑"},{c:"#e63946",n:"딸기",word:"딸기색"},{c:"#a0e0ff",n:"민트",word:"민트색"},{c:"#fff3a0",n:"바닐라",word:"바닐라색"}],
+    nature:  [{c:"#56ccf2",n:"하늘색",word:"하늘색"},{c:"#3ddc84",n:"초록",word:"초록"},{c:"#ff9a6b",n:"노을빛",word:"노을빛"},{c:"#ff6fb5",n:"분홍",word:"분홍"},{c:"#fff",n:"하양",word:"하양"},{c:"#ffd24d",n:"황금빛",word:"황금빛"}],
+    fantasy: [{c:"#9b59ff",n:"보라",word:"보라"},{c:"#4fd0ff",n:"하늘빛",word:"하늘빛"},{c:"#ff6fb5",n:"분홍",word:"분홍"},{c:"#ffd24d",n:"황금빛",word:"황금빛"},{c:"#3ddc84",n:"에메랄드",word:"에메랄드빛"},{c:"#fff",n:"은빛",word:"은빛"}]
+  };
+  var FEELS = {
+    animal:  [{e:"🥰",n:"귀여운",word:"아주 귀여운"},{e:"😆",n:"신나는",word:"신나고 활기찬"},{e:"😴",n:"포근한",word:"포근하고 편안한"},{e:"✨",n:"반짝이는",word:"반짝반짝 빛나는"},{e:"😎",n:"멋진",word:"멋지고 당당한"},{e:"🌸",n:"부드러운",word:"부드럽고 다정한"}],
+    char:    [{e:"😎",n:"멋진",word:"멋지고 당당한"},{e:"💪",n:"용감한",word:"용감하고 힘찬"},{e:"🥰",n:"귀여운",word:"아주 귀여운"},{e:"✨",n:"화려한",word:"화려하고 반짝이는"},{e:"🌙",n:"신비한",word:"신비롭고 몽환적인"},{e:"😆",n:"명랑한",word:"명랑하고 즐거운"}],
+    vehicle: [{e:"😆",n:"신나는",word:"신나고 빠른"},{e:"😎",n:"멋진",word:"멋지고 세련된"},{e:"✨",n:"반짝이는",word:"반짝반짝 빛나는"},{e:"🚀",n:"미래적인",word:"미래적이고 첨단적인"},{e:"🥰",n:"귀여운",word:"아주 귀여운"},{e:"💪",n:"힘센",word:"힘세고 튼튼한"}],
+    food:    [{e:"😋",n:"맛있는",word:"군침 도는 맛있는"},{e:"🥰",n:"귀여운",word:"아주 귀여운"},{e:"✨",n:"반짝이는",word:"반짝반짝 빛나는"},{e:"🌈",n:"알록달록",word:"알록달록 화려한"},{e:"😆",n:"즐거운",word:"즐겁고 행복한"},{e:"🍯",n:"달콤한",word:"달콤하고 사랑스러운"}],
+    nature:  [{e:"😌",n:"평화로운",word:"평화롭고 고요한"},{e:"✨",n:"반짝이는",word:"반짝반짝 빛나는"},{e:"🌈",n:"화려한",word:"화려하고 다채로운"},{e:"🥰",n:"포근한",word:"포근하고 따뜻한"},{e:"🌙",n:"몽환적인",word:"몽환적이고 신비로운"},{e:"😆",n:"밝은",word:"밝고 명랑한"}],
+    fantasy: [{e:"✨",n:"화려한",word:"화려하고 반짝이는"},{e:"🌙",n:"신비한",word:"신비롭고 몽환적인"},{e:"🥰",n:"귀여운",word:"아주 귀여운"},{e:"😎",n:"웅장한",word:"웅장하고 멋진"},{e:"💖",n:"사랑스러운",word:"사랑스럽고 다정한"},{e:"⚡",n:"강력한",word:"강력하고 위풍당당한"}]
+  };
+
+  var CAT_NAMES = { animal:"동물 친구 🐶", char:"멋진 캐릭터 🦸", vehicle:"탈것·로봇 🚀", food:"맛있는 음식 🍰", nature:"자연·풍경 🌈", fantasy:"우주·판타지 🌌" };
+
+  var state = { cat:null, target:null, color:null, feel:null };
+
+  var screens = {
+    s1:document.getElementById('screen1'),
+    s2:document.getElementById('screen2'),
+    sColor:document.getElementById('screen3color'),
+    sFeel:document.getElementById('screen4feel'),
+    sResult:document.getElementById('screen5result')
+  };
+  var promptGrid=document.getElementById('promptGrid');
+  var screen2Title=document.getElementById('screen2Title');
+  var colorGrid=document.getElementById('colorGrid');
+  var feelGrid=document.getElementById('feelGrid');
+  var colorPreview=document.getElementById('colorPreview');
+  var feelPreview=document.getElementById('feelPreview');
+  var previewFrame=document.getElementById('previewFrame');
+  var chosenName=document.getElementById('chosenName');
+  var promptBox=document.getElementById('promptBox');
+  var toast=document.getElementById('toast');
+
+  function show(key){ for(var k in screens) screens[k].classList.remove('active'); screens[key].classList.add('active'); window.scrollTo(0,0); }
+
+  /* 효과음 */
+  var audioCtx=null;
+  function ensureAudio(){ if(!audioCtx){ try{ audioCtx=new (window.AudioContext||window.webkitAudioContext)(); }catch(e){} } if(audioCtx&&audioCtx.state==='suspended') audioCtx.resume(); }
+  function beep(f,d,t,v){ if(!audioCtx) return; var o=audioCtx.createOscillator(),g=audioCtx.createGain(); o.type=t||'sine'; o.frequency.value=f; g.gain.setValueAtTime(v||0.16,audioCtx.currentTime); g.gain.exponentialRampToValueAtTime(0.0001,audioCtx.currentTime+d); o.connect(g); g.connect(audioCtx.destination); o.start(); o.stop(audioCtx.currentTime+d); }
+  function soundTap(){ ensureAudio(); beep(660,0.12,'triangle',0.15); }
+  function soundSelect(){ ensureAudio(); beep(523,0.10,'sine',0.15); setTimeout(function(){beep(784,0.14,'sine',0.15);},90); }
+  function soundSuccess(){ ensureAudio(); [523,659,784,1047].forEach(function(f,i){ setTimeout(function(){beep(f,0.16,'triangle',0.18);}, i*110); }); }
+  function confetti(){ var cs=['#ff4fa3','#ffae42','#3ddc84','#5aa9e6','#c3a0ff','#ff6fb5']; for(var i=0;i<40;i++){ (function(){ var c=document.createElement('div'); c.className='confetti'; c.style.left=Math.random()*100+'vw'; c.style.background=cs[Math.floor(Math.random()*cs.length)]; var dur=1400+Math.random()*1200; var rot=Math.random()*720; c.style.transform='rotate('+rot+'deg)'; document.body.appendChild(c); c.animate([{transform:'translateY(-20px) rotate(0deg)',opacity:1},{transform:'translateY(105vh) rotate('+(rot+720)+'deg)',opacity:.9}],{duration:dur,easing:'ease-in'}); setTimeout(function(){c.remove();},dur); })(); } }
+
+  /* 화면1 → 대상 */
+  document.querySelectorAll('.cat-card').forEach(function(btn){
+    btn.addEventListener('click',function(){
+      soundSelect(); state.cat=btn.getAttribute('data-cat'); state.target=null; state.color=null; state.feel=null;
+      buildTargets();
+      screen2Title.textContent=CAT_NAMES[state.cat]+'\n무엇을 그릴까요?';
+      show('s2');
+    });
+  });
+
+  function buildTargets(){
+    promptGrid.innerHTML='';
+    DATA[state.cat].forEach(function(item,i){
+      var card=document.createElement('div'); card.className='prompt-card';
+      card.innerHTML='<span class="thumb">'+ART[item.art]+'</span><span class="name">'+item.name+'</span>';
+      card.addEventListener('click',function(){
+        soundSelect(); state.target=i; state.color=null; state.feel=null;
+        buildColors(); goColor();
+      });
+      promptGrid.appendChild(card);
+    });
+  }
+
+  /* 색깔 화면 */
+  function buildColors(){
+    colorGrid.innerHTML='';
+    COLORS[state.cat].forEach(function(col,i){
+      var chip=document.createElement('div'); chip.className='chip';
+      chip.innerHTML='<span class="dot" style="background:'+col.c+'"></span><span class="clabel">'+col.n+'</span>';
+      chip.addEventListener('click',function(){
+        soundTap();
+        colorGrid.querySelectorAll('.chip').forEach(function(c){c.classList.remove('selected');});
+        chip.classList.add('selected'); state.color=i;
+      });
+      colorGrid.appendChild(chip);
+    });
+  }
+  function goColor(){ colorPreview.innerHTML=ART[DATA[state.cat][state.target].art]; show('sColor'); }
+
+  document.getElementById('skipColorBtn').addEventListener('click',function(){ soundTap(); state.color=null; buildFeels(); goFeel(); });
+  document.getElementById('toFeelBtn').addEventListener('click',function(){ soundSelect(); buildFeels(); goFeel(); });
+  document.getElementById('backToTargetBtn').addEventListener('click',function(){ soundTap(); show('s2'); });
+
+  /* 느낌 화면 */
+  function buildFeels(){
+    feelGrid.innerHTML='';
+    FEELS[state.cat].forEach(function(fl,i){
+      var chip=document.createElement('div'); chip.className='chip';
+      chip.innerHTML='<span class="cemoji">'+fl.e+'</span><span class="clabel">'+fl.n+'</span>';
+      chip.addEventListener('click',function(){
+        soundTap();
+        feelGrid.querySelectorAll('.chip').forEach(function(c){c.classList.remove('selected');});
+        chip.classList.add('selected'); state.feel=i;
+      });
+      feelGrid.appendChild(chip);
+    });
+  }
+  function goFeel(){ feelPreview.innerHTML=ART[DATA[state.cat][state.target].art]; show('sFeel'); }
+
+  document.getElementById('skipFeelBtn').addEventListener('click',function(){ soundTap(); state.feel=null; buildResult(); });
+  document.getElementById('toResultBtn').addEventListener('click',function(){ soundSelect(); buildResult(); });
+  document.getElementById('backToColorBtn').addEventListener('click',function(){ soundTap(); show('sColor'); });
+
+  /* 결과: 프롬프트 조합 */
+  function buildResult(){
+    var item=DATA[state.cat][state.target];
+    var parts=[];
+    if(state.feel!==null) parts.push(FEELS[state.cat][state.feel].word);
+    if(state.color!==null) parts.push(state.color!==null ? COLORS[state.cat][state.color].word : '');
+    var head = parts.filter(Boolean).join(' ');
+    var subject = (head ? head+' ' : '') + item.base;
+    var prompt = subject + ', ' + item.desc;
+
+    previewFrame.innerHTML=ART[item.art];
+    var nameExtra=[];
+    if(state.color!==null) nameExtra.push(COLORS[state.cat][state.color].n);
+    if(state.feel!==null) nameExtra.push(FEELS[state.cat][state.feel].n);
+    chosenName.textContent = item.name + (nameExtra.length? ' ('+nameExtra.join(', ')+')':'');
+    promptBox.value=prompt;
+    show('sResult');
+  }
+
+  /* 복사 */
+  document.getElementById('copyBtn').addEventListener('click',function(){
+    var text=promptBox.value;
+    function done(){ soundSuccess(); confetti(); toast.classList.add('show'); setTimeout(function(){toast.classList.remove('show');},1800); }
+    if(navigator.clipboard&&navigator.clipboard.writeText){ navigator.clipboard.writeText(text).then(done,fallback); } else { fallback(); }
+    function fallback(){ var ta=document.createElement('textarea'); ta.value=text; ta.style.position='fixed'; ta.style.opacity='0'; document.body.appendChild(ta); ta.select(); try{document.execCommand('copy');}catch(e){} document.body.removeChild(ta); done(); }
+  });
+
+  document.getElementById('resetBtn').addEventListener('click',function(){ soundTap(); state={cat:null,target:null,color:null,feel:null}; show('s1'); });
+</script>
+</body>
+</html>
